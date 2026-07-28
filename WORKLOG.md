@@ -2,6 +2,21 @@
 
 Daily development log for the tennis-video-analyzer project. Newest entries first. See PLAN.md for the full roadmap.
 
+## Day 6 — 2026-07-27 — THETIS download + preprocessing cache
+
+Built the `data/` package: dataset in, cached model-ready sequences out.
+
+- `data/thetis.py` — the dataset's layout as code: 12-class `StrokeClass` enum, verified subdir/filename-token maps, `parse_clip_name` (`p10_foreflat_s2.avi` → actor/class/repetition), and the beginner/expert rule (p1–31 vs p32–55) as a `ThetisClip.is_expert` property. `V1_CLASSES` = forehand, backhand, backhand-2h, serve
+- `data/download.py` — downloader built on **git partial clone + sparse checkout** rather than scraping raw URLs: `--filter=blob:none` fetches the 8k-entry tree in seconds, sparse patterns then materialize only the v1 class dirs (~660 clips ≈ 1.2 GB of the full 3.7 GB). Resumable, integrity-checked, no API rate limits; `--all-classes` widens the checkout in place. CLI: `python -m tennis_analyzer.data.download`
+- `data/preprocess.py` — `build_cache` runs load@30fps → pose → normalize → 60-frame window per clip and writes `data/cache/<clip_id>.npz` (keypoints + labels + normalization provenance) plus an `index.csv`. Window centers on argmax of smoothed wrist speed — THETIS clips contain exactly one stroke, so no peak thresholding needed (falls back to clip midpoint if the wrist is never tracked). Incremental with atomic writes; failures counted, not fatal. CLI: `python -m tennis_analyzer.data.preprocess`
+- 23 tests: parser against real filenames from the repo tree (incl. the p31/p32 skill boundary), the downloader against a *local fixture git repo* (exercises actual sparse-checkout semantics, no network), cache build end-to-end with synthetic AVIs + injected fake estimator, skip/failure counting, index rebuild
+
+Decisions: `StrokeClass(str, Enum)` with a UP042 noqa instead of 3.11's StrEnum so 3.10 environments (like this sandbox) can run the suite; estimator injected via a `Protocol` so preprocessing is testable without MediaPipe inference; index.csv always rebuilt from the npz files on disk, never appended.
+
+Deferred: the actual dataset download + full preprocessing run — needs ~1.2 GB and MediaPipe model access, neither available in this sandbox. On your machine: `python -m tennis_analyzer.data.download && python -m tennis_analyzer.data.preprocess` (the pose pass over ~660 clips is a be-patient-once job; both commands resume if interrupted).
+
+Commits: `6c50c0c` feat (layout+downloader), `f676da7` feat (preprocess), `1f0612d` test, plus docs commit.
+
 ## Day 5 — 2026-07-27 — Stroke segmentation from wrist kinematics
 
 Built `segmentation/strokes.py`: normalized sequence in → detected stroke windows out.
