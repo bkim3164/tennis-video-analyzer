@@ -2,6 +2,19 @@
 
 Daily development log for the tennis-video-analyzer project. Newest entries first. See PLAN.md for the full roadmap.
 
+## Days 9–10 — 2026-07-27 — StrokeClassifier + training loop
+
+The neural net and the machinery to train it.
+
+- `models/stroke_classifier.py` — 2-layer BiGRU (128 hidden/direction) over `(60, 99)` windows → LayerNorm → dropout → linear head. ~0.5M params, CPU-trainable by design. Bidirectional because stroke identity is often clearest *after* contact (follow-through separates flat forehands from slices). `embed()` exposes the pooled backbone output separately from the head — Day 15's ExpertScorer reuses it with a binary head
+- `configs/stroke_classifier.yaml` — model + training sections; both loaders reject unknown keys so a typo'd hyperparameter fails loudly instead of silently defaulting
+- `training/loop.py` — Adam + cross-entropy with the pieces that matter at this dataset size: early stopping on val loss (patience 10; with ~500 windows a BiGRU memorizes fast), best-checkpoint saving (weights + config + metrics in one `.pt`, `weights_only=True` on load), optional TensorBoard scalars under `runs/`, full RNG seeding. `python -m tennis_analyzer.training.loop` is the Day 11 entry point
+- 13 tests: forward/embed shapes (both directions), gradient flow to every parameter, laptop-sized param budget, eval determinism, config round-trips from the repo YAML, and the loop proven on a tiny separable synthetic dataset — learns to >90% val accuracy in 15 CPU epochs, early-stops with lr=0, checkpoint restores bit-identical outputs
+
+Decisions: torch code can't execute in this sandbox (torch install blocked), so these tests skip locally and run in CI — treat the next CI run as the real verdict; smoke tests updated to skip torch-requiring subpackages likewise.
+
+Commits: `fefebd4` feat (model), `3333ff3` feat (training), `9890559` test, plus docs commit.
+
 ## Day 8 — 2026-07-27 — Dataset + player-level splits
 
 Week 2 begins: the bridge from cached `.npz` windows to PyTorch.

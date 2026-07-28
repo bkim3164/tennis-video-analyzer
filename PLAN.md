@@ -121,8 +121,8 @@ tennis-video-analyzer/
 ## Week 2 — StrokeClassifier
 
 - [x] **Day 8** — PyTorch `Dataset`/`DataLoader` for cached sequences; **player-level** train/val/test split (no subject leakage — call this out in the README, it's real ML hygiene).
-- [ ] **Day 9** — StrokeClassifier model + config-driven hyperparams. Unit-test I/O shapes.
-- [ ] **Day 10** — Training loop: checkpointing, early stopping, TensorBoard logging.
+- [x] **Day 9** — StrokeClassifier model + config-driven hyperparams. Unit-test I/O shapes.
+- [x] **Day 10** — Training loop: checkpointing, early stopping, TensorBoard logging.
 - [ ] **Day 11** — First real training run. Baseline comparison: logistic regression on flattened keypoints (proves the NN earns its keep).
 - [ ] **Day 12** — Augmentation: temporal jitter, mirroring, keypoint noise. Retrain, compare.
 - [ ] **Day 13** — Error-analysis notebook: confusion matrix, watch misclassified clips, tune.
