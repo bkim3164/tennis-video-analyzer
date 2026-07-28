@@ -1,0 +1,19 @@
+# StrokeClassifier hyperparameters.
+# model: consumed by tennis_analyzer.models.load_model_config
+# training: consumed by tennis_analyzer.training.load_training_config
+
+model:
+  input_size: 99 # 33 landmarks x (x, y, visibility)
+  hidden_size: 128
+  num_layers: 2
+  dropout: 0.3
+  n_classes: 4 # forehand_flat, backhand, backhand2h, serve_flat
+  bidirectional: true
+
+training:
+  lr: 0.001
+  weight_decay: 0.0001
+  batch_size: 64
+  max_epochs: 100
+  patience: 10 # early-stopping epochs without val-loss improvement
+  seed: 42
