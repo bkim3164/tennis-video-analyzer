@@ -116,7 +116,7 @@ tennis-video-analyzer/
 - [x] **Day 4** — Keypoint normalization: center on hip, scale by torso length, mirror left-handed players. Critical for generalization — document the math in docstrings.
 - [x] **Day 5** — Stroke segmentation: detect swings via wrist-speed peaks + smoothing; extract fixed-length windows around contact. Test on a pro player clip.
 - [x] **Day 6** — THETIS download script + preprocessing: run the pose pipeline over the dataset, cache keypoint sequences as `.npz`. (Kick off, let it run.)
-- [ ] **Day 7** — EDA notebook: expert vs. beginner trajectories, class balance, sequence lengths. Sanity-check the cache. **Milestone: video in → clean labeled sequences out.**
+- [x] **Day 7** — EDA notebook: expert vs. beginner trajectories, class balance, sequence lengths. Sanity-check the cache. **Milestone: video in → clean labeled sequences out.**
 
 ## Week 2 — StrokeClassifier
 

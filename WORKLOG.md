@@ -2,6 +2,23 @@
 
 Daily development log for the tennis-video-analyzer project. Newest entries first. See PLAN.md for the full roadmap.
 
+## Day 7 — 2026-07-27 — EDA notebook
+
+Added `notebooks/01_thetis_eda.ipynb`, the Week-1 milestone check on the cache:
+
+- Class balance per skill group (catches preprocessing failures skewing the labels)
+- Source sequence lengths vs. the 60-frame window (how many clips need padding)
+- Normalization provenance: torso-scale distribution, detected-handedness counts, swing-peak positions
+- Landmark visibility coverage over a 200-clip sample (Kinect-era 640×480 — expect feet/hands to be the weak spots)
+- The ExpertScorer's existence proof: mean ± sd wrist-speed profiles and overlaid wrist trajectories, experts vs. beginners, for forehand and backhand
+- Ends with a takeaways cell to fill in after the real run
+
+Added matplotlib + jupyter to requirements-dev.
+
+Deferred: executing the notebook — it needs the preprocessed cache (see Day 6 deferral). It fails fast with a clear message if the cache is missing. **Week-1 milestone is code-complete but not yet data-verified**; run download → preprocess → this notebook to close it out.
+
+Commits: `a018c8b` feat, plus docs commit.
+
 ## Day 6 — 2026-07-27 — THETIS download + preprocessing cache
 
 Built the `data/` package: dataset in, cached model-ready sequences out.
