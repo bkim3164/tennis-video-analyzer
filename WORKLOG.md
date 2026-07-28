@@ -2,6 +2,22 @@
 
 Daily development log for the tennis-video-analyzer project. Newest entries first. See PLAN.md for the full roadmap.
 
+## Day 5 — 2026-07-27 — Stroke segmentation from wrist kinematics
+
+Built `segmentation/strokes.py`: normalized sequence in → detected stroke windows out.
+
+- `wrist_speed` — central-difference speed of the (canonical right) wrist in torso-lengths/second; the unit normalization bought us, so one speed threshold works for every video. NaN detections poison only the speeds whose stencil reads them
+- `smooth_speed` — NaN-aware centered moving average (5 frames ≈ 167 ms) implemented with `sliding_window_view` + manual finite-count mean, so isolated missed detections don't punch holes in the signal
+- `find_stroke_peaks` — local maxima above `max(2.0 torso/s absolute floor, 0.5 × clip max)`; the floor rejects idle clips outright, the relative bar suppresses secondary wobbles. Peaks closer than 0.8 s merge via greedy non-maximum suppression (strongest wins)
+- `extract_window` / `segment_strokes` / `extract_stroke_windows` — fixed `(60, 33, 3)` windows centered on each peak; windows *shift* at clip edges instead of padding (real frames beat synthetic), and sub-60-frame clips pad with the estimator's NaN/zero-visibility convention
+- 25 tests with exact synthetic ground truth: constant-velocity speed recovery, NaN stencil behavior, separation merging, threshold logic, edge shifting, end-to-end detection within ±3 frames of planted strokes
+
+Decisions: plain-NumPy peak detection (no SciPy for one argrelmax); windows are 2 s at 30 fps per the model input contract; `StrokeSegment` carries `peak_speed` for later confidence/debug UI.
+
+Deferred: validation on a real pro clip (plan calls for it) — needs footage plus the pose model; runs as part of Day 21's in-the-wild pass.
+
+Commits: `77f4568` feat, `3f099ec` test, plus docs commit.
+
 ## Day 4 — 2026-07-27 — Keypoint normalization
 
 Built `pose/normalize.py`, the step that makes sequences comparable across videos — the math for each transform is documented in the module docstring:
