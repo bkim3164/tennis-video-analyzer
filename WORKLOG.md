@@ -2,6 +2,23 @@
 
 Daily development log for the tennis-video-analyzer project. Newest entries first. See PLAN.md for the full roadmap.
 
+## Day 4 — 2026-07-27 — Keypoint normalization
+
+Built `pose/normalize.py`, the step that makes sequences comparable across videos — the math for each transform is documented in the module docstring:
+
+- **Aspect correction** — estimator x/y are normalized by frame width/height separately, distorting proportions on 16:9 video; `x *= width/height` puts both axes in the same unit
+- **Hip centering** — subtract the per-frame hip midpoint: translation invariance regardless of court position or camera pan
+- **Torso-length scaling** — divide by one *clip-level* scale (median hip→shoulder distance over confidently-visible frames, visibility ≥ 0.5) rather than per-frame: torso length is anatomically constant, so per-frame division would only inject pose jitter
+- **Handedness canonicalization** — `detect_dominant_hand` infers the racket hand from cumulative wrist travel (the racket wrist sweeps far more); left-handers get mirrored (negate x + swap all LEFT_*/RIGHT_* landmarks via `MIRROR_PERMUTATION`, derived programmatically from `Landmark` names so it can't drift out of sync)
+- `NormalizedSequence` dataclass carries provenance (scale, dominant hand, whether mirrored); NaN frames propagate untouched, visibility passes through
+- 24 tests on a synthetic stick figure with known anatomy: exact translation/scale invariance, mirror involution, lefty-vs-righty canonical equality, outlier/low-visibility robustness for the scale estimate
+
+Decisions: clip-level median scale over per-frame (jitter); mirroring about x=0 is safe because any mirror axis differs only by a translation that hip-centering removes; handedness detected on aspect-corrected coords so horizontal and vertical wrist travel weigh equally.
+
+Note: this day's session was interrupted mid-run last week by a stale `.git/index.lock`; work resumed and committed today.
+
+Commits: `edb75c7` feat, `a9eefac` test, plus docs commit.
+
 ## Day 3 — 2026-07-20 — MediaPipe pose estimation + skeleton overlay
 
 Wired the "vision" stage of the pipeline:
