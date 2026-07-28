@@ -17,6 +17,9 @@ SUBPACKAGES = [
     "feedback",
 ]
 
+# Subpackages whose import requires torch (skipped where torch is absent).
+TORCH_SUBPACKAGES = {"models", "training"}
+
 
 def test_version_is_set():
     assert tennis_analyzer.__version__
@@ -24,6 +27,8 @@ def test_version_is_set():
 
 @pytest.mark.parametrize("name", SUBPACKAGES)
 def test_subpackages_import(name):
+    if name in TORCH_SUBPACKAGES:
+        pytest.importorskip("torch")
     importlib.import_module(f"tennis_analyzer.{name}")
 
 
