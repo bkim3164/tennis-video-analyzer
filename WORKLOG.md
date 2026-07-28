@@ -2,6 +2,20 @@
 
 Daily development log for the tennis-video-analyzer project. Newest entries first. See PLAN.md for the full roadmap.
 
+## Day 8 — 2026-07-27 — Dataset + player-level splits
+
+Week 2 begins: the bridge from cached `.npz` windows to PyTorch.
+
+- `data/splits.py` — `player_level_split`: every actor lands in exactly one of train/val/test (each subject repeats each stroke 2–4×; clip-level splits would let models recognize *people*, not *technique* — this is the no-subject-leakage guarantee the README will call out). Stratified by skill group so all folds keep both beginners and experts (needed for ExpertScorer labels); cumulative-rounding allocation so fold sizes always sum exactly; deterministic per seed
+- `data/dataset.py` — `StrokeWindowDataset`: lazy npz loads, items are `(60, 99)` float32 flattened windows plus both label heads (`stroke` class index, `expert` 0/1). NaNs → 0.0 at load time (GRUs can't eat NaN; visibility is already 0 wherever coords are missing, so padding stays distinguishable). `make_datasets` computes the split over actors actually present, so partial caches still yield valid folds
+- 24 tests: split invariants (partition, determinism, stratification, partial/duplicate actor sets, bad fractions), dataset shapes/dtypes/label mapping/NaN handling/actor filtering/DataLoader collation, fold disjointness end-to-end
+
+Also fixed CI: the Actions run had gone red on notebook linting — current ruff lints `.ipynb` by default (`zip` without `strict=`, docstring rules). Fixed the notebook, exempted `notebooks/*` from docstring rules, bumped local ruff to match CI (`5784773`).
+
+Decisions: torch-dependent tests use `pytest.importorskip` so environments without torch (this sandbox) skip them while CI runs them; label space fixed to `V1_CLASSES` tuple order.
+
+Commits: `a3bf054` feat (splits), `dda6837` feat (dataset), `79c4e7b` test, plus docs commit.
+
 ## Day 7 — 2026-07-27 — EDA notebook
 
 Added `notebooks/01_thetis_eda.ipynb`, the Week-1 milestone check on the cache:
