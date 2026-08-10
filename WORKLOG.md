@@ -2,6 +2,19 @@
 
 Daily development log for the tennis-video-analyzer project. Newest entries first. See PLAN.md for the full roadmap.
 
+## Day 11 — 2026-08-10 — Experiment runner + logistic baseline
+
+The first-real-training-run day, built as a controlled comparison so the BiGRU has to prove it earns its parameters.
+
+- `training/baseline.py` — multinomial logistic regression in ~50 lines of plain NumPy (no scikit-learn dependency): flattened `(60, 99)` windows → 5,940 standardized features → softmax. Deliberately mirrors the neural loop where fairness demands it — same cross-entropy objective, L2 excluding bias (torch's `weight_decay` convention), early stopping on val loss with best-weights restore. Zero-init + full-batch GD makes every fit bit-for-bit reproducible with no RNG; standardization stats come from the training fold only (no leakage)
+- `training/experiment.py` — the Day 11 entry point: `python -m tennis_analyzer.training.experiment`. Trains both models on *identical* player-level folds (fold seed = training seed, so reruns reproduce the exact actor assignment), evaluates the best-val checkpoint (not last-epoch) on held-out test actors, writes `runs/day11_baseline_vs_bigru/metrics.json` (Day 14's report reads this) and prints a Markdown comparison table
+- `training/__init__.py` — torch symbols now re-exported lazily (PEP 562) so the NumPy baseline imports cleanly in torch-free environments; `from tennis_analyzer.training import train` unchanged
+- 16 new tests: softmax stability at ±1e4 logits, zero-probability CE, blob convergence >95%, bit-exact determinism, constant-feature (never-detected landmark) NaN safety, early-stop and best-restore semantics, config round-trip from the repo YAML; experiment tests drive the full runner end-to-end on a synthetic separable cache through the real `write_index` path
+
+Decisions: baseline in NumPy rather than sklearn keeps requirements untouched and the control model runnable in any environment (150 passed / 8 torch-skipped locally). The *actual* THETIS training run still needs the preprocessed cache (Day 6 deferral) + torch — on your machine: download → preprocess → `python -m tennis_analyzer.training.experiment`. Also cleared a stale `.git/index.lock` left by the synced-folder layer.
+
+Commits: `75c92ac` feat (baseline), `c92e634` feat (experiment), `6f4743f` test, plus docs commit.
+
 ## Days 9–10 — 2026-07-27 — StrokeClassifier + training loop
 
 The neural net and the machinery to train it.
