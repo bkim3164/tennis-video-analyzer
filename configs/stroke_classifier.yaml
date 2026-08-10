@@ -1,6 +1,7 @@
 # StrokeClassifier hyperparameters.
 # model: consumed by tennis_analyzer.models.load_model_config
 # training: consumed by tennis_analyzer.training.load_training_config
+# baseline: consumed by tennis_analyzer.training.load_baseline_config
 
 model:
   input_size: 99 # 33 landmarks x (x, y, visibility)
@@ -17,3 +18,9 @@ training:
   max_epochs: 100
   patience: 10 # early-stopping epochs without val-loss improvement
   seed: 42
+
+baseline: # Day 11 logistic-regression control (full-batch GD, deterministic)
+  lr: 0.1
+  l2: 0.0001
+  max_epochs: 500
+  patience: 20
