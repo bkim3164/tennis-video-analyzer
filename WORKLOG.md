@@ -2,6 +2,19 @@
 
 Daily development log for the tennis-video-analyzer project. Newest entries first. See PLAN.md for the full roadmap.
 
+## Day 12 — 2026-08-10 — Training-time augmentation + retrain comparison
+
+Augmentation as regularization, with each transform tied to a real nuisance factor of the pipeline rather than augmenting for augmentation's sake.
+
+- `data/augment.py` — three plain-NumPy transforms on `(60, 33, 3)` windows: **temporal jitter** (uniform ±4-frame shift with edge-frame replication — exactly what a slightly-offset segmentation window would contain; the classifier can't rely on contact sitting at frame 30), **horizontal mirroring** (reuses normalization's `MIRROR_PERMUTATION`; normalization canonicalizes to right-handed, but handedness *detection* can miss on low-visibility clips, so mirrored samples buy robustness to a missed canonicalization), and **keypoint noise** (Gaussian x/y in torso units, sd 0.02 ≈ 2% of torso length, gated by `visibility > 0` so padding frames stay exactly zero and confidences are never perturbed). `AugmentConfig` loads from a new `augmentation:` YAML section with the same unknown-key rejection as the other sections, plus range validation at construction
+- `data/dataset.py` — `StrokeWindowDataset` takes an optional `Augmenter` applied per `__getitem__` (fresh variation every epoch, not a fixed enlarged dataset); `make_datasets` attaches it to the **train fold only**. NaN cleaning now happens before augmentation so the visibility gate sees canonical padding
+- `training/augmentation_experiment.py` — the Day 12 entry point: `python -m tennis_analyzer.training.augmentation_experiment`. Trains plain and augmented BiGRUs on identical player-level folds (same seed end to end; the Augmenter owns a private RNG seeded from the training seed, so both arms are reproducible from the config alone), evaluates both best-val checkpoints on unaugmented val/test, writes `runs/day12_augmentation/metrics.json` + a Markdown table with the headline test-accuracy delta. Checkpoints: `models/stroke_classifier.pt` (plain, same path as Day 11) and `models/stroke_classifier_aug.pt`
+- 27 new tests: 20 torch-free (jitter shift/edge/identity/validation semantics, noise gating + empirical sd, mirror wrist-swap, Augmenter determinism per seed, config round-trip from the repo YAML, out-of-range rejection) and 7 torch-gated (train-only augmentation, label preservation, fresh draws per epoch, the two-arm experiment end-to-end, bit-exact plain-arm reproducibility)
+
+Decisions: augmentation happens at `__getitem__` time so effective dataset size scales with epochs for free; mirror kept at p=0.5 despite canonicalization because its role is robustness to detection misses (worth watching in Day 13's error analysis — if mirrored-looking confusions appear, drop it per-class). As with Days 9–11, torch tests skip in this sandbox and run in CI; the *real* retrain comparison still needs the preprocessed cache — on your machine: download → preprocess → `python -m tennis_analyzer.training.augmentation_experiment`. Also cleared another stale `.git/index.lock` from the synced-folder layer.
+
+Commits: `997fc1a` feat (transforms), `a7e99dc` feat (dataset + experiment), `73a05c0` test, plus docs commit.
+
 ## Day 11 — 2026-08-10 — Experiment runner + logistic baseline
 
 The first-real-training-run day, built as a controlled comparison so the BiGRU has to prove it earns its parameters.
