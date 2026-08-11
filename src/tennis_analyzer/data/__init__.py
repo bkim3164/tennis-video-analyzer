@@ -1,5 +1,12 @@
 """Datasets: THETIS download, preprocessing cache, PyTorch Dataset classes."""
 
+from tennis_analyzer.data.augment import (
+    AugmentConfig,
+    Augmenter,
+    keypoint_noise,
+    load_augment_config,
+    temporal_jitter,
+)
 from tennis_analyzer.data.thetis import (
     CLASS_TO_SUBDIR,
     CLASS_TO_TOKEN,
@@ -15,6 +22,8 @@ from tennis_analyzer.data.thetis import (
 )
 
 __all__ = [
+    "AugmentConfig",
+    "Augmenter",
     "CLASS_TO_SUBDIR",
     "CLASS_TO_TOKEN",
     "MAX_BEGINNER_ACTOR",
@@ -25,5 +34,8 @@ __all__ = [
     "StrokeClass",
     "ThetisClip",
     "iter_rgb_clips",
+    "keypoint_noise",
+    "load_augment_config",
     "parse_clip_name",
+    "temporal_jitter",
 ]

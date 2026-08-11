@@ -2,6 +2,7 @@
 # model: consumed by tennis_analyzer.models.load_model_config
 # training: consumed by tennis_analyzer.training.load_training_config
 # baseline: consumed by tennis_analyzer.training.load_baseline_config
+# augmentation: consumed by tennis_analyzer.data.load_augment_config
 
 model:
   input_size: 99 # 33 landmarks x (x, y, visibility)
@@ -24,3 +25,8 @@ baseline: # Day 11 logistic-regression control (full-batch GD, deterministic)
   l2: 0.0001
   max_epochs: 500
   patience: 20
+
+augmentation: # Day 12 training-fold transforms (train fold only)
+  max_shift: 4 # temporal jitter, frames (~0.13 s at 30 fps)
+  mirror_prob: 0.5
+  noise_std: 0.02 # Gaussian x/y noise, torso units (~2% of torso length)
