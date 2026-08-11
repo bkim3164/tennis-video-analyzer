@@ -25,6 +25,7 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
+from tennis_analyzer.data.augment import Augmenter
 from tennis_analyzer.data.splits import player_level_split
 from tennis_analyzer.data.thetis import V1_CLASSES, StrokeClass
 from tennis_analyzer.pose.landmarks import LANDMARK_DIMS, N_LANDMARKS
@@ -75,6 +76,8 @@ class StrokeWindowDataset(Dataset):
     Attributes:
         rows: Index rows (one per clip) after actor/class filtering.
         labels: Class-to-index mapping used for the ``stroke`` target.
+        augment: Optional per-item transform on the ``(T, 33, 3)`` window
+            (training-time augmentation); ``None`` returns cached data as-is.
     """
 
     def __init__(
@@ -82,6 +85,7 @@ class StrokeWindowDataset(Dataset):
         cache_dir: Path | str,
         actors: frozenset[int] | None = None,
         classes: tuple[StrokeClass, ...] = V1_CLASSES,
+        augment: Augmenter | None = None,
     ) -> None:
         """Filter the cache index down to the requested actors and classes.
 
@@ -89,9 +93,13 @@ class StrokeWindowDataset(Dataset):
             cache_dir: Directory holding ``.npz`` files and ``index.csv``.
             actors: Keep only clips by these actors; ``None`` keeps all.
             classes: Stroke classes to include (defines the label space).
+            augment: Augmentation pipeline applied per ``__getitem__`` call
+                (so every epoch sees fresh variations). Train fold only —
+                augmenting val/test would corrupt the measurement.
         """
         self._cache_dir = Path(cache_dir)
         self.labels = class_to_index(classes)
+        self.augment = augment
         wanted = {str(c) for c in classes}
         self.rows = [
             row
@@ -116,7 +124,12 @@ class StrokeWindowDataset(Dataset):
         row = self.rows[i]
         with np.load(self._cache_dir / f"{row['clip_id']}.npz", allow_pickle=False) as data:
             keypoints = data["keypoints"].astype(np.float32)
-        keypoints = np.nan_to_num(keypoints, nan=0.0).reshape(len(keypoints), N_FEATURES)
+        # NaN-clean *before* augmenting: the augmenter relies on padding
+        # frames being (0, 0, visibility=0) to know what to leave alone.
+        keypoints = np.nan_to_num(keypoints, nan=0.0)
+        if self.augment is not None:
+            keypoints = self.augment(keypoints)
+        keypoints = keypoints.reshape(len(keypoints), N_FEATURES)
         return {
             "keypoints": torch.from_numpy(keypoints),
             "stroke": torch.tensor(self.labels[StrokeClass(row["stroke"])], dtype=torch.int64),
@@ -128,6 +141,7 @@ def make_datasets(
     cache_dir: Path | str,
     classes: tuple[StrokeClass, ...] = V1_CLASSES,
     seed: int = 42,
+    augment: Augmenter | None = None,
 ) -> dict[str, StrokeWindowDataset]:
     """Build the train/val/test datasets with a player-level split.
 
@@ -138,6 +152,8 @@ def make_datasets(
         cache_dir: Cache directory with ``index.csv``.
         classes: Stroke classes to include.
         seed: Split seed (keep fixed for comparable experiments).
+        augment: Augmentation pipeline for the **train fold only**; val and
+            test always serve the cached data unmodified.
 
     Returns:
         ``{"train": ..., "val": ..., "test": ...}`` datasets.
@@ -145,6 +161,11 @@ def make_datasets(
     actors = {int(row["actor"]) for row in read_index(cache_dir)}
     splits = player_level_split(actors, seed=seed)
     return {
-        fold: StrokeWindowDataset(cache_dir, actors=members, classes=classes)
+        fold: StrokeWindowDataset(
+            cache_dir,
+            actors=members,
+            classes=classes,
+            augment=augment if fold == "train" else None,
+        )
         for fold, members in splits.items()
     }
