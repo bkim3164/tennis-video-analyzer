@@ -9,8 +9,8 @@ buy anything over a linear read of the flattened coordinates?
 
 Outputs land in one place per run:
 
-- ``<out-dir>/metrics.json`` — machine-readable results (Day 14's report
-  reads this),
+- ``<out-dir>/metrics.json`` — machine-readable results, including per-epoch
+  histories (Day 14's report reads this and plots the curves),
 - the best BiGRU checkpoint (``models/stroke_classifier.pt`` by default),
 - TensorBoard scalars for the loss-curve screenshots.
 
@@ -124,6 +124,9 @@ def run_experiment(
             "val_accuracy": nn_val[1],
             "test_loss": nn_test[0],
             "test_accuracy": nn_test[1],
+            # Per-epoch curves, so the Day 14 report can plot them without
+            # needing the TensorBoard event files.
+            "history": history,
         },
         "baseline": {
             "epochs_trained": len(baseline_history["val_loss"]),
@@ -131,6 +134,7 @@ def run_experiment(
             "val_accuracy": base_val[1],
             "test_loss": base_test[0],
             "test_accuracy": base_test[1],
+            "history": baseline_history,
         },
     }
     out_dir = Path(out_dir)

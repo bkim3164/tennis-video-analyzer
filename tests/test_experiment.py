@@ -118,6 +118,10 @@ class TestRunExperiment:
                 assert 0.0 <= metrics[key][metric] <= 1.0
             assert metrics[key]["test_loss"] > 0
             assert metrics[key]["epochs_trained"] >= 1
+            # Curves are persisted for the Day 14 report, one point per epoch.
+            history = metrics[key]["history"]
+            assert set(history) == {"train_loss", "val_loss", "val_accuracy"}
+            assert all(len(v) == metrics[key]["epochs_trained"] for v in history.values())
 
         # The planted signal is linearly separable after flattening - the
         # baseline must clear chance (0.25) by a wide margin.

@@ -111,6 +111,7 @@ class TestRunAugmentationExperiment:
             assert metrics[arm]["test_loss"] > 0
             assert metrics[arm]["epochs_trained"] >= 1
             assert metrics[arm]["best_epoch"] < metrics[arm]["epochs_trained"]
+            assert len(metrics[arm]["history"]["val_loss"]) == metrics[arm]["epochs_trained"]
 
         # Both checkpoints exist and are distinct files.
         assert (tmp_path / "models" / "stroke_classifier.pt").exists()

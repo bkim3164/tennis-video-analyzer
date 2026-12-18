@@ -105,6 +105,7 @@ def run_augmentation_experiment(
             "val_accuracy": val_accuracy,
             "test_loss": test_loss,
             "test_accuracy": test_accuracy,
+            "history": history,
         }
 
     folds = make_datasets(cache_dir, seed=training_config.seed)
