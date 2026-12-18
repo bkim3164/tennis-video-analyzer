@@ -164,6 +164,24 @@ def parse_clip_name(name: str | Path) -> ThetisClip:
     )
 
 
+def clip_path(root: Path | str, clip: ThetisClip) -> Path:
+    """Locate a clip's ``.avi`` inside a THETIS checkout.
+
+    The inverse of :func:`parse_clip_name`: given labels, produce the path.
+    Needed whenever an analysis has only a ``clip_id`` (the cache and every
+    metrics file use ids, not paths) but a human wants to *watch* the clip.
+
+    Args:
+        root: Directory containing ``VIDEO_RGB/``.
+        clip: Parsed clip (its ``path`` field is ignored).
+
+    Returns:
+        Expected path of the source video; not checked for existence, since
+        the sparse checkout may not include the clip's class.
+    """
+    return Path(root) / RGB_DIR / CLASS_TO_SUBDIR[clip.stroke] / f"{clip.clip_id}.avi"
+
+
 def iter_rgb_clips(root: Path, classes: tuple[StrokeClass, ...] | None = None) -> list[ThetisClip]:
     """List downloaded RGB clips under a THETIS checkout, sorted by id.
 

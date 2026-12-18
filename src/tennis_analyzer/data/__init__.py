@@ -17,6 +17,7 @@ from tennis_analyzer.data.thetis import (
     V1_CLASSES,
     StrokeClass,
     ThetisClip,
+    clip_path,
     iter_rgb_clips,
     parse_clip_name,
 )
@@ -33,6 +34,7 @@ __all__ = [
     "V1_CLASSES",
     "StrokeClass",
     "ThetisClip",
+    "clip_path",
     "iter_rgb_clips",
     "keypoint_noise",
     "load_augment_config",
