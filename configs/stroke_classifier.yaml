@@ -3,6 +3,7 @@
 # training: consumed by tennis_analyzer.training.load_training_config
 # baseline: consumed by tennis_analyzer.training.load_baseline_config
 # augmentation: consumed by tennis_analyzer.data.load_augment_config
+# sweep: consumed by tennis_analyzer.training.sweep.load_sweep_grid
 
 model:
   input_size: 99 # 33 landmarks x (x, y, visibility)
@@ -30,3 +31,11 @@ augmentation: # Day 12 training-fold transforms (train fold only)
   max_shift: 4 # temporal jitter, frames (~0.13 s at 30 fps)
   mirror_prob: 0.5
   noise_std: 0.02 # Gaussian x/y noise, torso units (~2% of torso length)
+
+# Day 13 tuning grid: every combination is trained and scored on validation;
+# the winner alone is evaluated on test. Kept to 8 trials on purpose - at a
+# few hundred training clips, a bigger search just overfits the val fold.
+sweep:
+  hidden_size: [64, 128] # is the extra capacity paying for itself?
+  dropout: [0.3, 0.5] # more regularization for the smallest folds
+  lr: [0.001, 0.0003]

@@ -14,6 +14,19 @@ from tennis_analyzer.training.baseline import (
     LogisticBaseline,
     load_baseline_config,
 )
+from tennis_analyzer.training.error_analysis import (
+    ClassMetrics,
+    ClipPrediction,
+    analyze_fold,
+    collect_predictions,
+    confusion_matrix,
+    macro_f1,
+    per_class_metrics,
+    run_error_analysis,
+    top_confusions,
+    worst_errors,
+)
+from tennis_analyzer.training.sweep import iter_grid, load_sweep_grid, run_sweep
 
 #: Symbols that live in :mod:`tennis_analyzer.training.loop` (needs torch).
 _LOOP_EXPORTS: frozenset[str] = frozenset(
@@ -30,15 +43,28 @@ _LOOP_EXPORTS: frozenset[str] = frozenset(
 
 __all__ = [
     "BaselineConfig",
+    "ClassMetrics",
+    "ClipPrediction",
     "LogisticBaseline",
     "TrainingConfig",
+    "analyze_fold",
+    "collect_predictions",
+    "confusion_matrix",
     "evaluate",
+    "iter_grid",
     "load_baseline_config",
     "load_checkpoint",
+    "load_sweep_grid",
     "load_training_config",
+    "macro_f1",
+    "per_class_metrics",
+    "run_error_analysis",
+    "run_sweep",
     "save_checkpoint",
     "seed_everything",
+    "top_confusions",
     "train",
+    "worst_errors",
 ]
 
 
