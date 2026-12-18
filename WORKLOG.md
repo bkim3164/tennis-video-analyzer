@@ -2,6 +2,20 @@
 
 Daily development log for the tennis-video-analyzer project. Newest entries first. See PLAN.md for the full roadmap.
 
+## Day 13 — 2026-12-17 — Error analysis + val-selected tuning sweep
+
+The "where is it wrong, and why" day — tooling that turns a checkpoint into the artifacts that drive the next iteration, plus a small, honest tuning loop.
+
+- `training/error_analysis.py` — `python -m tennis_analyzer.training.error_analysis`. Collects per-clip softmax predictions on val/test (same seed → same player-level folds the checkpoint was trained against), then: **confusion matrix** (rows = truth), **per-class precision/recall/F1 + macro F1** (zero-denominator → 0.0, never NaN), **top confusions**, and **accuracy by actor and by skill group** (the leakage check — a bimodal per-actor profile means the model keyed on people, not technique). Errors are ranked by **margin** (p(predicted) − p(true)), so confidently-wrong clips surface ahead of coin flips; `misclassified_<fold>.csv` lists them worst-first with the source `.avi` path — "watch the misclassified clips" is now opening the top rows. Writes `runs/day13_error_analysis/{analysis.json,report.md}`; Day 14's report reads these. All metric math is NumPy, importable without torch
+- `data/thetis.py` — `clip_path()`, the inverse of `parse_clip_name`: clip id → `.avi` inside the THETIS checkout
+- `training/sweep.py` — `python -m tennis_analyzer.training.sweep`. Grid lives in the YAML (`sweep:` — hidden 64/128 × dropout 0.3/0.5 × lr 1e-3/3e-4 = 8 trials); every trial is scored on **validation only**, the winner is evaluated on test **exactly once**, and the selection rule (val acc, then val loss) is fixed in code. Guard refuses grids above 12 trials. Applies the Day 12 augmentation recipe to the train fold by default (`--no-augment` to sweep the plain model) with a fresh, identically seeded `Augmenter` per trial, so trials differ only in their hyperparameters. Winner copied to `models/stroke_classifier_tuned.pt`
+- `notebooks/02_error_analysis.ipynb` — confusion matrix (counts + row-normalized), class metrics, top misclassified clips, wrist-trajectory overlay of the worst errors vs. their true/predicted class means, confidence separation (right vs. wrong), per-actor bar chart, sweep table, and a Takeaways section to fill in after the real run
+- 41 new tests (26 error-analysis, 15 sweep): margin semantics, confusion-matrix orientation, P/R/F1 on a hand-computed matrix, never-predicted class → 0 not NaN, worst-first CSV ordering, JSON-serializable summaries, grid validation (typo'd / scalar / empty params rejected), deterministic cartesian order, optional augmentation section, plus torch-gated end-to-end runs (val-only selection, test touched once, bit-exact augmented reruns)
+
+Decisions: tiny grid on purpose — at a few hundred training clips a big search just overfits val. Most of this code was drafted in an interrupted earlier session and found uncommitted in the working tree; reviewed, extended (augmentation in the sweep), and committed today. Torch tests skip in this sandbox (CPU torch wheel unavailable) and run in CI. The real analysis still needs the preprocessed cache: download → preprocess → augmentation experiment → `error_analysis` → `sweep`, then fill in the notebook's Takeaways. Sync-layer issue again: `.git/` refuses unlinks, so stale `index.lock`/`HEAD.lock` files were moved into `.git/stale-locks/` (safe to delete).
+
+Commits: `ef49b89` feat (error analysis), `273acce` feat (sweep), `e794ae7` test, plus docs commit.
+
 ## Day 12 — 2026-08-10 — Training-time augmentation + retrain comparison
 
 Augmentation as regularization, with each transform tied to a real nuisance factor of the pipeline rather than augmenting for augmentation's sake.
