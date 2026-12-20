@@ -26,6 +26,13 @@ from tennis_analyzer.training.error_analysis import (
     top_confusions,
     worst_errors,
 )
+from tennis_analyzer.training.report import (
+    ModelResult,
+    build_report,
+    milestone_verdict,
+    select_final_model,
+    wilson_interval,
+)
 from tennis_analyzer.training.sweep import iter_grid, load_sweep_grid, run_sweep
 
 #: Symbols that live in :mod:`tennis_analyzer.training.loop` (needs torch).
@@ -46,8 +53,10 @@ __all__ = [
     "ClassMetrics",
     "ClipPrediction",
     "LogisticBaseline",
+    "ModelResult",
     "TrainingConfig",
     "analyze_fold",
+    "build_report",
     "collect_predictions",
     "confusion_matrix",
     "evaluate",
@@ -57,13 +66,16 @@ __all__ = [
     "load_sweep_grid",
     "load_training_config",
     "macro_f1",
+    "milestone_verdict",
     "per_class_metrics",
     "run_error_analysis",
     "run_sweep",
     "save_checkpoint",
     "seed_everything",
+    "select_final_model",
     "top_confusions",
     "train",
+    "wilson_interval",
     "worst_errors",
 ]
 
