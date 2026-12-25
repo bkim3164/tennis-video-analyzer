@@ -1,99 +1,89 @@
 """Training: config-driven loop, evaluation, checkpoints, baselines.
 
-Torch-dependent symbols (the neural loop) are re-exported lazily via PEP
-562 so that torch-free modules — notably the NumPy logistic baseline — can
-be imported in environments without torch installed. ``from
-tennis_analyzer.training import train`` still works exactly as before; the
-torch import simply happens at attribute access instead of package import.
+Every public symbol is re-exported lazily via PEP 562. Two reasons:
+
+1. **Optional torch.** The neural loop needs torch, but the NumPy logistic
+   baseline, error-analysis metrics and the evaluation report do not. Lazy
+   resolution lets those import cleanly in torch-free environments.
+2. **Clean ``python -m`` entry points.** Eagerly importing submodules here
+   meant ``python -m tennis_analyzer.training.report`` (or ``.sweep``,
+   ``.error_analysis``) found its own module already in ``sys.modules``
+   and runpy warned about "unpredictable behaviour". With nothing imported
+   at package import time, each entry point runs as a fresh ``__main__``.
+
+``from tennis_analyzer.training import train`` and friends work exactly as
+before; the submodule import simply happens on first attribute access.
 """
 
+import importlib
 from typing import Any
 
-from tennis_analyzer.training.baseline import (
-    BaselineConfig,
-    LogisticBaseline,
-    load_baseline_config,
-)
-from tennis_analyzer.training.error_analysis import (
-    ClassMetrics,
-    ClipPrediction,
-    analyze_fold,
-    collect_predictions,
-    confusion_matrix,
-    macro_f1,
-    per_class_metrics,
-    run_error_analysis,
-    top_confusions,
-    worst_errors,
-)
-from tennis_analyzer.training.report import (
-    ModelResult,
-    build_report,
-    milestone_verdict,
-    select_final_model,
-    wilson_interval,
-)
-from tennis_analyzer.training.sweep import iter_grid, load_sweep_grid, run_sweep
+#: Public symbol -> submodule (relative to this package) that defines it.
+_EXPORTS: dict[str, str] = {
+    # baseline.py (NumPy only)
+    "BaselineConfig": "baseline",
+    "LogisticBaseline": "baseline",
+    "load_baseline_config": "baseline",
+    # error_analysis.py (NumPy; torch only inside collect_predictions)
+    "ClassMetrics": "error_analysis",
+    "ClipPrediction": "error_analysis",
+    "analyze_fold": "error_analysis",
+    "collect_predictions": "error_analysis",
+    "confusion_matrix": "error_analysis",
+    "macro_f1": "error_analysis",
+    "per_class_metrics": "error_analysis",
+    "run_error_analysis": "error_analysis",
+    "top_confusions": "error_analysis",
+    "worst_errors": "error_analysis",
+    # report.py (NumPy; matplotlib imported lazily for figures)
+    "ModelResult": "report",
+    "build_report": "report",
+    "milestone_verdict": "report",
+    "select_final_model": "report",
+    "wilson_interval": "report",
+    # sweep.py
+    "iter_grid": "sweep",
+    "load_sweep_grid": "sweep",
+    "run_sweep": "sweep",
+    # loop.py (needs torch)
+    "TrainingConfig": "loop",
+    "evaluate": "loop",
+    "load_checkpoint": "loop",
+    "load_training_config": "loop",
+    "save_checkpoint": "loop",
+    "seed_everything": "loop",
+    "train": "loop",
+}
 
-#: Symbols that live in :mod:`tennis_analyzer.training.loop` (needs torch).
-_LOOP_EXPORTS: frozenset[str] = frozenset(
-    {
-        "TrainingConfig",
-        "evaluate",
-        "load_checkpoint",
-        "load_training_config",
-        "save_checkpoint",
-        "seed_everything",
-        "train",
-    }
-)
-
-__all__ = [
-    "BaselineConfig",
-    "ClassMetrics",
-    "ClipPrediction",
-    "LogisticBaseline",
-    "ModelResult",
-    "TrainingConfig",
-    "analyze_fold",
-    "build_report",
-    "collect_predictions",
-    "confusion_matrix",
-    "evaluate",
-    "iter_grid",
-    "load_baseline_config",
-    "load_checkpoint",
-    "load_sweep_grid",
-    "load_training_config",
-    "macro_f1",
-    "milestone_verdict",
-    "per_class_metrics",
-    "run_error_analysis",
-    "run_sweep",
-    "save_checkpoint",
-    "seed_everything",
-    "select_final_model",
-    "top_confusions",
-    "train",
-    "wilson_interval",
-    "worst_errors",
-]
+__all__ = sorted(_EXPORTS)
 
 
 def __getattr__(name: str) -> Any:
-    """Resolve loop exports on first access (PEP 562 lazy import).
+    """Resolve a public export on first access (PEP 562 lazy import).
 
     Args:
         name: Attribute being looked up on the package.
 
     Returns:
-        The requested symbol from :mod:`tennis_analyzer.training.loop`.
+        The requested symbol from the submodule that defines it.
 
     Raises:
         AttributeError: If the name is not a known export.
     """
-    if name in _LOOP_EXPORTS:
-        from tennis_analyzer.training import loop  # noqa: PLC0415 - lazy torch import
+    module_name = _EXPORTS.get(name)
+    if module_name is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = importlib.import_module(f"{__name__}.{module_name}")
+    value = getattr(module, name)
+    globals()[name] = value  # cache so later lookups skip __getattr__
+    return value
 
-        return getattr(loop, name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+def __dir__() -> list[str]:
+    """List public exports alongside regular module attributes.
+
+    Returns:
+        Sorted attribute names, so ``dir()`` and tab completion show the
+        lazily resolved symbols too.
+    """
+    return sorted(set(globals()) | set(_EXPORTS))
