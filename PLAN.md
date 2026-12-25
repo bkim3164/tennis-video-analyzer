@@ -126,7 +126,7 @@ tennis-video-analyzer/
 - [x] **Day 11** — First real training run. Baseline comparison: logistic regression on flattened keypoints (proves the NN earns its keep).
 - [x] **Day 12** — Augmentation: temporal jitter, mirroring, keypoint noise. Retrain, compare.
 - [x] **Day 13** — Error-analysis notebook: confusion matrix, watch misclassified clips, tune.
-- [ ] **Day 14** — Evaluation report in `docs/`: metrics table, curves. **Milestone: >85% stroke classification accuracy.**
+- [x] **Day 14** — Evaluation report in `docs/`: metrics table, curves. **Milestone: >85% stroke classification accuracy.**
 
 ## Week 3 — ExpertScorer + feedback
 
