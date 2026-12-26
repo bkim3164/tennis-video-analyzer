@@ -20,17 +20,20 @@ Usage (Day 11 does the real run)::
 
 import argparse
 import random
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import numpy as np
 import torch
 import yaml
 from torch import nn
+from torch.nn import functional as F
 from torch.utils.data import DataLoader, Dataset
 
 from tennis_analyzer.models.stroke_classifier import (
+    PoseBackbone,
     StrokeClassifier,
     StrokeClassifierConfig,
     load_model_config,
@@ -38,6 +41,39 @@ from tennis_analyzer.models.stroke_classifier import (
 
 #: Default config file, relative to the repo root.
 DEFAULT_CONFIG: str = "configs/stroke_classifier.yaml"
+
+ModelT = TypeVar("ModelT", bound=PoseBackbone)
+
+
+@dataclass(frozen=True)
+class Objective:
+    """What a model is trained to predict, and how that is scored.
+
+    The one thing that differs between training the two networks; everything
+    else in the loop (early stopping, checkpointing, seeding) is shared.
+
+    Attributes:
+        target: Batch key holding the labels.
+        loss: ``(logits, labels) -> scalar`` mean loss over the batch.
+        predict: ``logits -> labels`` hard decision, for accuracy.
+    """
+
+    target: str
+    loss: Callable[[torch.Tensor, torch.Tensor], torch.Tensor]
+    predict: Callable[[torch.Tensor], torch.Tensor]
+
+
+#: Multi-class stroke recognition: ``(B, n_classes)`` logits.
+STROKE_OBJECTIVE = Objective(
+    target="stroke", loss=F.cross_entropy, predict=lambda logits: logits.argmax(dim=1)
+)
+
+#: Binary expert-vs-beginner: ``(B,)`` logits. Logit > 0 is p(expert) > 0.5.
+EXPERT_OBJECTIVE = Objective(
+    target="expert",
+    loss=F.binary_cross_entropy_with_logits,
+    predict=lambda logits: (logits > 0).float(),
+)
 
 
 @dataclass(frozen=True)
@@ -94,31 +130,32 @@ def seed_everything(seed: int) -> None:
     torch.manual_seed(seed)
 
 
-def evaluate(model: nn.Module, loader: DataLoader) -> tuple[float, float]:
-    """Compute mean cross-entropy loss and accuracy over a loader.
+def evaluate(
+    model: nn.Module, loader: DataLoader, objective: Objective = STROKE_OBJECTIVE
+) -> tuple[float, float]:
+    """Compute mean loss and accuracy over a loader.
 
     Args:
-        model: Classifier producing ``(B, n_classes)`` logits.
-        loader: Batches with ``keypoints`` and ``stroke`` keys.
+        model: Model producing the logits ``objective`` expects.
+        loader: Batches with ``keypoints`` and the objective's target key.
+        objective: Which label to score against, and how.
 
     Returns:
         Tuple of ``(mean_loss, accuracy)``.
     """
-    criterion = nn.CrossEntropyLoss(reduction="sum")
     model.eval()
     total_loss, correct, count = 0.0, 0, 0
     with torch.no_grad():
         for batch in loader:
-            logits = model(batch["keypoints"])
-            total_loss += criterion(logits, batch["stroke"]).item()
-            correct += (logits.argmax(dim=1) == batch["stroke"]).sum().item()
-            count += len(batch["stroke"])
+            logits, labels = model(batch["keypoints"]), batch[objective.target]
+            # Weight by batch size: the last batch is usually a short one.
+            total_loss += objective.loss(logits, labels).item() * len(labels)
+            correct += (objective.predict(logits) == labels).sum().item()
+            count += len(labels)
     return total_loss / max(count, 1), correct / max(count, 1)
 
 
-def save_checkpoint(
-    path: Path, model: StrokeClassifier, extra: dict[str, Any] | None = None
-) -> None:
+def save_checkpoint(path: Path, model: PoseBackbone, extra: dict[str, Any] | None = None) -> None:
     """Save model weights together with everything needed to rebuild it.
 
     Args:
@@ -129,6 +166,7 @@ def save_checkpoint(
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         {
+            "model_type": type(model).__name__,
             "state_dict": model.state_dict(),
             "model_config": asdict(model.config),
             **(extra or {}),
@@ -137,41 +175,54 @@ def save_checkpoint(
     )
 
 
-def load_checkpoint(path: Path | str) -> tuple[StrokeClassifier, dict[str, Any]]:
+def load_checkpoint(
+    path: Path | str, model_class: type[ModelT] = StrokeClassifier
+) -> tuple[ModelT, dict[str, Any]]:
     """Rebuild a model from a checkpoint file.
 
     Args:
         path: Checkpoint written by :func:`save_checkpoint`.
+        model_class: The model the checkpoint is expected to hold.
 
     Returns:
         The restored model (in eval mode) and the checkpoint's metadata.
+
+    Raises:
+        ValueError: If the checkpoint holds a different kind of model.
     """
     payload = torch.load(path, map_location="cpu", weights_only=True)
-    model = StrokeClassifier(StrokeClassifierConfig(**payload["model_config"]))
+    # Files written before the ExpertScorer existed carry no type tag.
+    saved_type = payload.get("model_type", StrokeClassifier.__name__)
+    if saved_type != model_class.__name__:
+        raise ValueError(f"{path} holds a {saved_type}, not a {model_class.__name__}")
+    model = model_class(StrokeClassifierConfig(**payload["model_config"]))
     model.load_state_dict(payload["state_dict"])
     model.eval()
-    meta = {k: v for k, v in payload.items() if k not in ("state_dict", "model_config")}
+    internal = ("model_type", "state_dict", "model_config")
+    meta = {k: v for k, v in payload.items() if k not in internal}
     return model, meta
 
 
 def train(
-    model: StrokeClassifier,
+    model: PoseBackbone,
     train_dataset: Dataset,
     val_dataset: Dataset,
     config: TrainingConfig | None = None,
     checkpoint_path: Path | str = "models/stroke_classifier.pt",
     log_dir: Path | str | None = None,
+    objective: Objective = STROKE_OBJECTIVE,
 ) -> dict[str, list[float]]:
     """Train with early stopping, keeping the best-validation checkpoint.
 
     Args:
-        model: The classifier to train (modified in place).
+        model: The model to train (modified in place).
         train_dataset: Training split.
         val_dataset: Validation split (drives early stopping).
         config: Training hyperparameters; defaults to :class:`TrainingConfig`.
         checkpoint_path: Where the best model is saved.
         log_dir: TensorBoard log directory; ``None`` disables logging
             (keeps unit tests free of writer file handles).
+        objective: Label and loss to train on; defaults to stroke classes.
 
     Returns:
         Per-epoch history: ``train_loss``, ``val_loss``, ``val_accuracy``.
@@ -181,7 +232,6 @@ def train(
     train_loader = DataLoader(train_dataset, batch_size=cfg.batch_size, shuffle=True)
     val_loader = DataLoader(val_dataset, batch_size=cfg.batch_size)
     optimizer = torch.optim.Adam(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
-    criterion = nn.CrossEntropyLoss()
 
     writer = None
     if log_dir is not None:
@@ -199,13 +249,14 @@ def train(
         running_loss, seen = 0.0, 0
         for batch in train_loader:
             optimizer.zero_grad()
-            loss = criterion(model(batch["keypoints"]), batch["stroke"])
+            labels = batch[objective.target]
+            loss = objective.loss(model(batch["keypoints"]), labels)
             loss.backward()
             optimizer.step()
-            running_loss += loss.item() * len(batch["stroke"])
-            seen += len(batch["stroke"])
+            running_loss += loss.item() * len(labels)
+            seen += len(labels)
         train_loss = running_loss / max(seen, 1)
-        val_loss, val_accuracy = evaluate(model, val_loader)
+        val_loss, val_accuracy = evaluate(model, val_loader, objective)
 
         history["train_loss"].append(train_loss)
         history["val_loss"].append(val_loss)
@@ -221,7 +272,14 @@ def train(
             save_checkpoint(
                 checkpoint_path,
                 model,
-                extra={"epoch": epoch, "val_loss": val_loss, "val_accuracy": val_accuracy},
+                extra={
+                    "epoch": epoch,
+                    "val_loss": val_loss,
+                    "val_accuracy": val_accuracy,
+                    # Doubles as the split seed, so anything reusing these
+                    # weights can check it is on the same player folds.
+                    "seed": cfg.seed,
+                },
             )
         else:
             epochs_since_best += 1

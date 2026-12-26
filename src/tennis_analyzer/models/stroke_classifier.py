@@ -10,9 +10,9 @@ stroke's identity is often clearest *after* contact (follow-through height
 separates flat forehands from slices, for instance), so frames benefit from
 right-to-left context too.
 
-The backbone (GRU + pooling) is deliberately separated from the
-classification head: Day 15's ExpertScorer reuses ``embed()`` with a binary
-head on top.
+The backbone (GRU + pooling) lives in :class:`PoseBackbone`, separate from
+the classification head, so the ExpertScorer can put a binary head on the
+same encoder.
 
 Hyperparameters live in ``configs/stroke_classifier.yaml`` so experiments
 change a file, not the code.
@@ -38,7 +38,8 @@ class StrokeClassifierConfig:
         hidden_size: GRU hidden units per direction.
         num_layers: Stacked GRU layers.
         dropout: Dropout between GRU layers and before the head.
-        n_classes: Output classes (v1: forehand, backhand, backhand-2h, serve).
+        n_classes: Output classes (v1: forehand, backhand, backhand-2h, serve);
+            1 for the ExpertScorer's single logit.
         bidirectional: Whether the GRU reads the sequence both ways.
     """
 
@@ -81,22 +82,26 @@ def load_model_config(path: Path | str) -> StrokeClassifierConfig:
     return StrokeClassifierConfig(**raw["model"])
 
 
-class StrokeClassifier(nn.Module):
-    """BiGRU sequence classifier for stroke windows.
+class PoseBackbone(nn.Module):
+    """GRU encoder shared by every model that reads keypoint windows.
+
+    Subclasses add a ``head``. Sharing by inheritance keeps the encoder's
+    parameters under the same ``gru.*`` names in each model, which is what
+    lets one model's trained backbone be loaded into another.
 
     Attributes:
         config: The hyperparameters this instance was built with.
     """
 
-    def __init__(self, config: StrokeClassifierConfig | None = None) -> None:
-        """Build the network.
+    def __init__(self, config: StrokeClassifierConfig) -> None:
+        """Build the encoder.
 
         Args:
-            config: Hyperparameters; defaults to :class:`StrokeClassifierConfig`.
+            config: Hyperparameters.
         """
         super().__init__()
-        self.config = config or StrokeClassifierConfig()
-        cfg = self.config
+        self.config = config
+        cfg = config
         self.gru = nn.GRU(
             input_size=cfg.input_size,
             hidden_size=cfg.hidden_size,
@@ -106,11 +111,6 @@ class StrokeClassifier(nn.Module):
             # nn.GRU applies inter-layer dropout only when num_layers > 1
             # and warns otherwise, so mirror that condition here.
             dropout=cfg.dropout if cfg.num_layers > 1 else 0.0,
-        )
-        self.head = nn.Sequential(
-            nn.LayerNorm(cfg.embedding_size),
-            nn.Dropout(cfg.dropout),
-            nn.Linear(cfg.embedding_size, cfg.n_classes),
         )
 
     def embed(self, x: torch.Tensor) -> torch.Tensor:
@@ -139,6 +139,28 @@ class StrokeClassifier(nn.Module):
             # Last layer occupies the final two slots: [forward, backward].
             return torch.cat([h_n[-2], h_n[-1]], dim=1)
         return h_n[-1]
+
+
+class StrokeClassifier(PoseBackbone):
+    """BiGRU sequence classifier for stroke windows.
+
+    Attributes:
+        config: The hyperparameters this instance was built with.
+    """
+
+    def __init__(self, config: StrokeClassifierConfig | None = None) -> None:
+        """Build the network.
+
+        Args:
+            config: Hyperparameters; defaults to :class:`StrokeClassifierConfig`.
+        """
+        super().__init__(config or StrokeClassifierConfig())
+        cfg = self.config
+        self.head = nn.Sequential(
+            nn.LayerNorm(cfg.embedding_size),
+            nn.Dropout(cfg.dropout),
+            nn.Linear(cfg.embedding_size, cfg.n_classes),
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Compute class logits for a batch of sequences.
