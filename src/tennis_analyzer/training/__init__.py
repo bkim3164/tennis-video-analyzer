@@ -35,6 +35,13 @@ _EXPORTS: dict[str, str] = {
     "run_error_analysis": "error_analysis",
     "top_confusions": "error_analysis",
     "worst_errors": "error_analysis",
+    # expert_metrics.py (NumPy only)
+    "ExpertPrediction": "expert_metrics",
+    "aggregate_by_actor": "expert_metrics",
+    "roc_auc": "expert_metrics",
+    "summarize": "expert_metrics",
+    # expert_experiment.py (needs torch)
+    "run_expert_experiment": "expert_experiment",
     # report.py (NumPy; matplotlib imported lazily for figures)
     "ModelResult": "report",
     "build_report": "report",
@@ -46,6 +53,9 @@ _EXPORTS: dict[str, str] = {
     "load_sweep_grid": "sweep",
     "run_sweep": "sweep",
     # loop.py (needs torch)
+    "EXPERT_OBJECTIVE": "loop",
+    "Objective": "loop",
+    "STROKE_OBJECTIVE": "loop",
     "TrainingConfig": "loop",
     "evaluate": "loop",
     "load_checkpoint": "loop",

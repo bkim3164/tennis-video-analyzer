@@ -42,11 +42,14 @@ from tennis_analyzer.training.loop import (
 DEFAULT_OUT_DIR: str = "runs/day11_baseline_vs_bigru"
 
 
-def dataset_to_arrays(dataset: StrokeWindowDataset) -> tuple[np.ndarray, np.ndarray]:
+def dataset_to_arrays(
+    dataset: StrokeWindowDataset, target: str = "stroke"
+) -> tuple[np.ndarray, np.ndarray]:
     """Materialize a fold as flat NumPy arrays for the linear baseline.
 
     Args:
         dataset: A fold of cached stroke windows.
+        target: Which label to return, ``"stroke"`` or ``"expert"``.
 
     Returns:
         Tuple of ``(features, labels)``: float32 ``(N, T*F)`` flattened
@@ -55,7 +58,7 @@ def dataset_to_arrays(dataset: StrokeWindowDataset) -> tuple[np.ndarray, np.ndar
     xs, ys = [], []
     for item in dataset:  # items are already NaN-cleaned float32 tensors
         xs.append(item["keypoints"].numpy().reshape(-1))
-        ys.append(int(item["stroke"]))
+        ys.append(int(item[target]))
     return np.stack(xs), np.asarray(ys, dtype=np.int64)
 
 
