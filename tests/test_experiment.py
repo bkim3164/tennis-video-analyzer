@@ -116,7 +116,8 @@ class TestRunExperiment:
         for key in ("bigru", "baseline"):
             for metric in ("val_accuracy", "test_accuracy"):
                 assert 0.0 <= metrics[key][metric] <= 1.0
-            assert metrics[key]["test_loss"] > 0
+            # The baseline can fit this toy data perfectly, giving a loss of 0.
+            assert metrics[key]["test_loss"] >= 0
             assert metrics[key]["epochs_trained"] >= 1
             # Curves are persisted for the Day 14 report, one point per epoch.
             history = metrics[key]["history"]
