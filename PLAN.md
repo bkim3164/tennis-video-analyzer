@@ -130,7 +130,7 @@ tennis-video-analyzer/
 
 ## Week 3 — ExpertScorer + feedback
 
-- [ ] **Day 15** — ExpertScorer: reuse backbone, binary expert/beginner head. Train.
+- [x] **Day 15** — ExpertScorer: reuse backbone, binary expert/beginner head. Train.
 - [ ] **Day 16** — Score calibration per stroke class; sanity-check on pro clips (should score near the expert end) vs. THETIS beginner clips (should score low).
 - [ ] **Day 17** — Joint-angle module: elbow/shoulder/hip/knee angles over time. Well-tested, well-commented — portfolio-grade geometry code.
 - [ ] **Day 18** — Swing-phase detection (preparation/contact/follow-through) + expert reference curves per phase from THETIS experts.

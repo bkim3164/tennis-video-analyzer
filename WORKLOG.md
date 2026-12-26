@@ -2,6 +2,26 @@
 
 Daily development log for the tennis-video-analyzer project. Newest entries first. See PLAN.md for the full roadmap.
 
+## Day 15 — 2026-12-25 — ExpertScorer + first real training results
+
+The second network: same encoder, one logit, trained on THETIS's beginner/expert labels. Also the first day with numbers from a real preprocessed cache rather than synthetic tests.
+
+- `models/stroke_classifier.py` — GRU encoder split out as `PoseBackbone`; `StrokeClassifier` behaves as before and its parameter names are unchanged, so older checkpoints still load
+- `models/expert_scorer.py` — `ExpertScorer`, a single-logit head on that backbone. `from_classifier()` copies a trained StrokeClassifier's encoder; `score()` returns the raw, uncalibrated 0–100 score
+- `training/loop.py` — an `Objective` (label, loss, decision rule) lets both networks share one training loop. Checkpoints now record the model type and seed, and loading the wrong kind raises a clear error
+- `training/expert_metrics.py` — ROC AUC, balanced accuracy, per-player aggregation and a player-level bootstrap interval. Clips from one player share a label, so clip-level numbers alone overstate the evidence. NumPy only
+- `training/expert_experiment.py` — `python -m tennis_analyzer.training.expert_experiment`. Compares pretrained backbone, from-scratch and logistic baseline over five player-level splits, retraining the StrokeClassifier per split so its backbone never sees test players. The kept arm is chosen on validation loss; its val/test logits are exported for Day 16's calibration
+- `docs/expert_scorer.md` — results, what the score appears to be reading, and caveats
+- 26 new tests, plus one fix: an existing check required a strictly positive baseline loss, which a perfect fit on toy data can break
+
+Results (test clip AUC, mean ± sd over five splits): from scratch **0.828 ± 0.095**, pretrained backbone 0.821 ± 0.069, logistic baseline 0.821 ± 0.030. The scorer separates unseen experts from beginners but **does not beat the linear baseline**, and reusing the stroke backbone does not help. Mean pose without any motion already reaches 0.792, so much of the signal is posture.
+
+Decisions: from-scratch arm kept (lowest mean validation loss). The checkpoint is not committed: the cache was built with the `full` pose model, while the pipeline defaults to `lite`, so it should be retrained on a matching cache first. Handedness detection also needs a look before trusting scores: it calls 67% of clips left-handed and disagrees between clips for 50 of 55 players. The `docs/evaluation.md` results are still pending; the Day 11–13 experiments have not been run on this cache.
+
+The code and results were drafted in an earlier session and found uncommitted; today reviewed them and reran the full experiment and the reduced-input probe, which matched the documented figures to three decimals. The cache and run outputs are in `.scratch_preview/day15_data.tar` (gitignored). 320 passed / 3 skipped (pose-model download) with torch on Python 3.11; ruff clean.
+
+Commits: `ae2650f` feat (model + loop), `536c626` feat (metrics + experiment), `26f3be2` test, plus docs commit.
+
 ## Day 14 — 2026-12-25 — Evaluation report + Week-2 milestone check
 
 The "write it up honestly" day: one generated document that collects every Week-2 experiment, picks the final model without peeking at test, and states the >85% milestone with its uncertainty.
